@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { ArticleTagField } from './ArticleTagField';
 import { RoleGate } from './RoleGate';
 
 type SubmissionType = 'wall' | 'article';
@@ -8,6 +9,7 @@ export function SubmissionForm({ kind, onSubmitted }: { kind: SubmissionType; on
   const isWall = kind === 'wall';
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [tagSlugs, setTagSlugs] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +22,7 @@ export function SubmissionForm({ kind, onSubmitted }: { kind: SubmissionType; on
     try {
       const response = await fetch(`/api/demo-content/${kind}`, {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, body }),
+        body: JSON.stringify(isWall ? { title, body } : { title, body, tagSlugs }),
       });
       if (!response.ok) throw new Error(response.status === 403 ? 'Недостаточно прав для отправки.' : 'Не удалось отправить текст.');
       setSent(true);
@@ -37,6 +39,7 @@ export function SubmissionForm({ kind, onSubmitted }: { kind: SubmissionType; on
         <textarea id="submission-body" value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={5000} required rows={9} placeholder={isWall ? 'Расскажите о том, что вас беспокоит, без личных данных…' : 'Напишите материал для последующей проверки…'} />
         <small>{body.trim().length}/5000 символов; минимум 1</small>
         <label className="staffCheckbox"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)}/><span>{isWall ? 'Согласен отправить запись на премодерацию. Публикация будет анонимной для читателей.' : 'Согласен передать статью на клиническое рецензирование.'}</span></label>
+        {!isWall && <ArticleTagField value={tagSlugs} onChange={setTagSlugs} />}
         <p className="staffHint">Не указывайте имена, номера телефонов или другие персональные данные.</p>
         {error && <p className="staffError" role="alert">{error}</p>}
         <button type="submit" className="uiButton" disabled={busy || !valid || !accepted}>{busy ? 'Отправляем…' : (isWall ? 'Отправить на модерацию' : 'Отправить на рецензирование')}</button>

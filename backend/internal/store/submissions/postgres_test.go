@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,7 +59,7 @@ func TestPostgresPublicationLifecycle(t *testing.T) {
 	reviewer := createUser("test-reviewer")
 	store := New(db)
 
-	wall, err := store.Create(ctx, "wall", author, "", "Сообщение")
+	wall, err := store.Create(ctx, "wall", author, "", "Сообщение", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,56 +75,70 @@ func TestPostgresPublicationLifecycle(t *testing.T) {
 		t.Fatalf("approved wall entry missing: %+v (%v)", public, err)
 	}
 
-	id, err := store.Create(ctx, "article", author, "Заголовок", "Первая редакция")
+	id, err := store.Create(ctx, "article", author, "Заголовок", "Первая редакция", []string{"stress"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertPublicArticle := func(expectedBody, expectedReviewer string) {
+	if _, err := store.Create(ctx, "article", author, "Неизвестный тег", "Текст", []string{"unknown-tag"}); !errors.Is(err, ErrInvalidArticleTags) {
+		t.Fatalf("unknown article tag returned %v", err)
+	}
+	assertPublicArticle := func(expectedBody, expectedReviewer, expectedTag string) {
 		t.Helper()
-		var body, reviewedBy string
+		var body, reviewedBy, tag string
 		err := db.QueryRowContext(ctx, `
-			SELECT body, reviewer FROM materials
-			WHERE slug = $1 AND status = 'published'`, "article-"+id).Scan(&body, &reviewedBy)
+			SELECT m.body, m.reviewer, COALESCE(string_agg(t.slug, ',' ORDER BY t.slug), '')
+			FROM materials m
+			LEFT JOIN material_tag_links link ON link.material_id = m.id
+			LEFT JOIN material_tags t ON t.id = link.tag_id
+			WHERE m.slug = $1 AND m.status = 'published'
+			GROUP BY m.id`, "article-"+id).Scan(&body, &reviewedBy, &tag)
 		if expectedBody == "" {
 			if !errors.Is(err, sql.ErrNoRows) {
 				t.Fatalf("unapproved article is public: %q (%v)", body, err)
 			}
 			return
 		}
-		if err != nil || body != expectedBody || reviewedBy != expectedReviewer {
-			t.Fatalf("public article body=%q reviewer=%q (%v)", body, reviewedBy, err)
+		if err != nil || body != expectedBody || reviewedBy != expectedReviewer || tag != expectedTag {
+			t.Fatalf("public article body=%q reviewer=%q tags=%q (%v)", body, reviewedBy, tag, err)
 		}
 	}
 
-	assertPublicArticle("", "")
+	assertPublicArticle("", "", "")
 	if err := store.Review(ctx, "article", id, author, "approved", 1); err != nil {
 		t.Fatalf("self-approval returned %v", err)
 	}
-	assertPublicArticle("Первая редакция", "test-author")
+	assertPublicArticle("Первая редакция", "test-author", "stress")
 	if err := store.Review(ctx, "article", id, reviewer, "rejected", 1); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("repeat review returned %v", err)
 	}
-	if err := store.ReviseArticle(ctx, id, reviewer, "Чужая статья", "Чужая редакция"); !errors.Is(err, sql.ErrNoRows) {
+	if err := store.ReviseArticle(ctx, id, reviewer, "Чужая статья", "Чужая редакция", nil); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("edit by non-owner returned %v", err)
 	}
-	if err := store.ReviseArticle(ctx, id, author, "Новый заголовок", "Новая редакция"); err != nil {
+	if err := store.ReviseArticle(ctx, id, author, "Новый заголовок", "Новая редакция", []string{"sleep"}); err != nil {
 		t.Fatal(err)
 	}
-	assertPublicArticle("", "")
+	assertPublicArticle("", "", "")
 	if err := store.Review(ctx, "article", id, reviewer, "approved", 1); !errors.Is(err, ErrStaleRevision) {
 		t.Fatalf("stale review returned %v", err)
 	}
-	assertPublicArticle("", "")
+	assertPublicArticle("", "", "")
 	queue, err := store.List(ctx, "article", "queue", "")
-	if err != nil || len(queue) != 1 || queue[0].Revision != 2 {
+	if err != nil || len(queue) != 1 || queue[0].Revision != 2 || !slices.Equal(queue[0].TagSlugs, []string{"sleep"}) {
 		t.Fatalf("revised entry missing from queue: %+v (%v)", queue, err)
 	}
 	if err := store.Review(ctx, "article", id, reviewer, "approved", queue[0].Revision); err != nil {
 		t.Fatal(err)
 	}
-	assertPublicArticle("Новая редакция", "test-reviewer")
+	assertPublicArticle("Новая редакция", "test-reviewer", "sleep")
+	if err := store.ReviseArticle(ctx, id, author, "Убрать теги", "Редакция без тегов", []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Review(ctx, "article", id, reviewer, "approved", 3); err != nil {
+		t.Fatal(err)
+	}
+	assertPublicArticle("Редакция без тегов", "test-reviewer", "")
 	if err := store.DeleteArticle(ctx, id, author); err != nil {
 		t.Fatal(err)
 	}
-	assertPublicArticle("", "")
+	assertPublicArticle("", "", "")
 }
