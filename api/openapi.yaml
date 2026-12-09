@@ -1104,6 +1104,7 @@ components:
             $ref: '#/components/schemas/AuthRole'
 
     ArticleContent:
+      description: Текст статьи поддерживает Markdown и встроенную HTML-разметку для форматирования.
       type: object
       required: [title, body]
       not:
@@ -1117,7 +1118,6 @@ components:
           type: string
           minLength: 1
           maxLength: 5000
-          description: Текст, Markdown или текст со встроенной HTML-разметкой для форматирования.
 
     ReviewDecision:
       type: object
