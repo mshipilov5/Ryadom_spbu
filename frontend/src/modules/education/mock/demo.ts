@@ -4,6 +4,7 @@
  */
 import type { FilterOptions, MaterialDetail } from '../model/types';
 import { generatedCoverUrl } from '../lib/generated-cover.ts';
+import { demoArticleTags } from '../lib/demo-article-tags.ts';
 import { bundledArticles } from './bundled-articles.ts';
 
 export const isPsychoDemoEnabled = (): boolean =>
@@ -11,11 +12,11 @@ export const isPsychoDemoEnabled = (): boolean =>
 
 const articles: readonly MaterialDetail[] = bundledArticles;
 
-type ApprovedArticle = Readonly<{ id: string; title?: string; body: string; authorName?: string }>;
+type ApprovedArticle = Readonly<{ id: string; title?: string; body: string; authorName?: string; tagSlugs?: readonly string[] }>;
 
 /** Map reviewed submissions to ordinary catalog articles. */
 export function toDemoArticles(submissions: readonly ApprovedArticle[]): MaterialDetail[] {
-  return submissions.map(({ id, title, body, authorName }) => ({
+  return submissions.map(({ id, title, body, authorName, tagSlugs = [] }) => ({
     slug: `article-${id}`,
     title: title ?? '',
     summary: body.replace(/\s+/g, ' ').trim().slice(0, 200),
@@ -29,7 +30,7 @@ export function toDemoArticles(submissions: readonly ApprovedArticle[]): Materia
     durationMinutes: Math.max(1, Math.ceil(body.length / 900)),
     contentWarning: null,
     category: { slug: 'user-articles', name: 'Авторские статьи' },
-    tags: [],
+    tags: demoArticleTags(tagSlugs),
     author: authorName,
     sources: [],
   }));
