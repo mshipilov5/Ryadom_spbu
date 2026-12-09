@@ -108,8 +108,8 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
             <label htmlFor={`edit-body-${article.id}`}>Текст статьи</label>
             <textarea id={`edit-body-${article.id}`} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={5000} rows={8} required />
             <small>{body.trim().length}/5000 символов</small>
-            <ArticleTagField value={tagSlugs} onChange={setTagSlugs} />
             <label className="staffCheckbox"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span>Отправить изменённую статью на повторное рецензирование</span></label>
+            <ArticleTagField value={tagSlugs} onChange={setTagSlugs} />
             <div className="staffActions">
               <button className="uiButton" type="submit" disabled={busy !== null || !accepted || title.trim().length < 1 || body.trim().length < 1 || title.trim().length > 160}>Отправить на проверку</button>
               <button className="uiButtonSecondary" type="button" disabled={busy !== null} onClick={() => setEditing(null)}>Отмена</button>
