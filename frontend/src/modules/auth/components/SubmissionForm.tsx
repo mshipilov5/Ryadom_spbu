@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { ArticleBodyField } from './ArticleBodyField';
 import { RoleGate } from './RoleGate';
+import { ArticleBodyField } from './ArticleBodyField';
 
 type SubmissionType = 'wall' | 'article';
 export function SubmissionForm({ kind, onSubmitted }: { kind: SubmissionType; onSubmitted?: () => void }) {
