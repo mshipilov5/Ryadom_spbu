@@ -1117,6 +1117,18 @@ components:
           type: string
           minLength: 1
           maxLength: 5000
+        tagSlugs:
+          $ref: '#/components/schemas/ArticleTagSlugs'
+
+    ArticleTagSlugs:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      description: Теги из справочника статей. При редактировании отсутствие поля сохраняет текущие теги, а пустой массив удаляет их.
+      items:
+        type: string
+        maxLength: 64
+        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
 
     ReviewDecision:
       type: object
@@ -1125,6 +1137,7 @@ components:
         anyOf:
           - required: [title]
           - required: [body]
+          - required: [tagSlugs]
       properties:
         status:
           type: string
@@ -1193,6 +1206,8 @@ components:
               allOf:
                 - $ref: '#/components/schemas/SubmissionRevision'
               description: Возвращается в очереди статей для рецензента.
+            tagSlugs:
+              $ref: '#/components/schemas/ArticleTagSlugs'
 
     EventUser:
       type: object
