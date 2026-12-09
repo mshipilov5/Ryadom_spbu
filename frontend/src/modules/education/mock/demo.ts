@@ -4,6 +4,7 @@
  */
 import type { FilterOptions, MaterialDetail } from '../model/types';
 import { generatedCoverUrl } from '../lib/generated-cover.ts';
+import { articleText } from '../lib/article-markup.ts';
 import { bundledArticles } from './bundled-articles.ts';
 
 export const isPsychoDemoEnabled = (): boolean =>
@@ -15,24 +16,28 @@ type ApprovedArticle = Readonly<{ id: string; title?: string; body: string; auth
 
 /** Map reviewed submissions to ordinary catalog articles. */
 export function toDemoArticles(submissions: readonly ApprovedArticle[]): MaterialDetail[] {
-  return submissions.map(({ id, title, body, authorName }) => ({
-    slug: `article-${id}`,
-    title: title ?? '',
-    summary: body.replace(/\s+/g, ' ').trim().slice(0, 200),
-    body,
-    imageUrl: generatedCoverUrl({
+  return submissions.map(({ id, title, body, authorName }) => {
+    const text = articleText(body).replace(/\s+/g, ' ').trim();
+    const summary = text.slice(0, 200);
+    return {
+      slug: `article-${id}`,
       title: title ?? '',
-      summary: body.replace(/\s+/g, ' ').trim().slice(0, 200),
+      summary,
+      body,
+      imageUrl: generatedCoverUrl({
+        title: title ?? '',
+        summary,
+        category: { slug: 'user-articles', name: 'Авторские статьи' },
+      }),
+      type: 'article',
+      durationMinutes: Math.max(1, Math.ceil(text.length / 900)),
+      contentWarning: null,
       category: { slug: 'user-articles', name: 'Авторские статьи' },
-    }),
-    type: 'article',
-    durationMinutes: Math.max(1, Math.ceil(body.length / 900)),
-    contentWarning: null,
-    category: { slug: 'user-articles', name: 'Авторские статьи' },
-    tags: [],
-    author: authorName,
-    sources: [],
-  }));
+      tags: [],
+      author: authorName,
+      sources: [],
+    };
+  });
 }
 
 export function getDemoArticle(slug: string, extra: readonly MaterialDetail[] = []): MaterialDetail | null {
