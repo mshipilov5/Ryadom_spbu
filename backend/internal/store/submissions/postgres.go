@@ -3,6 +3,7 @@ package submissions
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,6 +23,7 @@ type Submission struct {
 	Status     string
 	CreatedAt  time.Time
 	Revision   int
+	TagSlugs   []string
 }
 
 type Store struct {
@@ -35,7 +37,12 @@ func New(db *sql.DB) *Store {
 func (s *Store) List(ctx context.Context, kind, view, userID string) ([]Submission, error) {
 	query := `
 		SELECT s.id::text, s.kind, s.author_id::text, u.display_name, COALESCE(s.title, ''),
-		       s.body, s.status, s.created_at, s.revision
+		       s.body, s.status, s.created_at, s.revision,
+		       COALESCE((
+		           SELECT json_agg(tag.slug ORDER BY tag.name, tag.slug)
+		           FROM article_submission_tags link JOIN material_tags tag ON tag.id = link.tag_id
+		           WHERE link.submission_id = s.id
+		       ), '[]'::json)
 		FROM content_submissions s JOIN auth_users u ON u.id = s.author_id
 		WHERE s.kind = $1`
 	args := []any{kind}
@@ -60,8 +67,12 @@ func (s *Store) List(ctx context.Context, kind, view, userID string) ([]Submissi
 	items := make([]Submission, 0)
 	for rows.Next() {
 		var item Submission
+		var tagSlugs []byte
 		if err := rows.Scan(&item.ID, &item.Kind, &item.AuthorID, &item.AuthorName,
-			&item.Title, &item.Body, &item.Status, &item.CreatedAt, &item.Revision); err != nil {
+			&item.Title, &item.Body, &item.Status, &item.CreatedAt, &item.Revision, &tagSlugs); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(tagSlugs, &item.TagSlugs); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -69,16 +80,30 @@ func (s *Store) List(ctx context.Context, kind, view, userID string) ([]Submissi
 	return items, rows.Err()
 }
 
-func (s *Store) Create(ctx context.Context, kind, userID, title, body string) (string, error) {
+func (s *Store) Create(ctx context.Context, kind, userID, title, body string, tagSlugs []string) (string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
 	var id string
-	err := s.db.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		INSERT INTO content_submissions (kind, author_id, title, body)
 		VALUES ($1, $2::bigint, NULLIF($3, ''), $4) RETURNING id::text`,
 		kind, userID, title, body).Scan(&id)
-	return id, err
+	if err != nil {
+		return "", err
+	}
+	if kind == "article" {
+		if err := replaceArticleTags(ctx, tx, id, tagSlugs); err != nil {
+			return "", err
+		}
+	}
+	return id, tx.Commit()
 }
 
-func (s *Store) ReviseArticle(ctx context.Context, id, userID, title, body string) error {
+func (s *Store) ReviseArticle(ctx context.Context, id, userID, title, body string, tagSlugs []string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -101,6 +126,9 @@ func (s *Store) ReviseArticle(ctx context.Context, id, userID, title, body strin
 			materialID.Int64); err != nil {
 			return err
 		}
+	}
+	if err := replaceArticleTags(ctx, tx, id, tagSlugs); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -189,7 +217,10 @@ func publishArticle(
 			    reviewer = $7, reviewed_at = $8, status = 'published', published_at = $8, updated_at = $8
 			WHERE id = $1`, materialID.Int64, item.Title, string(summary), item.Body, duration,
 			item.AuthorName, reviewer, reviewedAt)
-		return err
+		if err != nil {
+			return err
+		}
+		return publishArticleTags(ctx, tx, id, materialID.Int64)
 	}
 
 	var categoryID int64
@@ -210,6 +241,8 @@ func publishArticle(
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE content_submissions SET material_id = $2 WHERE id = $1::uuid", id, newMaterialID)
-	return err
+	if _, err := tx.ExecContext(ctx, "UPDATE content_submissions SET material_id = $2 WHERE id = $1::uuid", id, newMaterialID); err != nil {
+		return err
+	}
+	return publishArticleTags(ctx, tx, id, newMaterialID)
 }
