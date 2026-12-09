@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ryadom_test
       POSTGRES_USER: ryadom_test
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-test_only_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in test environment}
     volumes:
       - postgres-test-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,12 +19,12 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: ryadom-backend:test
+    image: ${BACKEND_IMAGE:-ryadom-backend:test}
     restart: unless-stopped
     environment:
       HTTP_ADDR: ":8080"
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
-      DATABASE_URL: postgres://ryadom_test:${POSTGRES_PASSWORD:-test_only_password}@postgres:5432/ryadom_test?sslmode=disable
+      DATABASE_URL: postgres://ryadom_test:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in test environment}@postgres:5432/ryadom_test?sslmode=disable
       AUTH_COOKIE_SECURE: "false"
       AUTH_BOOTSTRAP_ADMIN_USERNAME: ${AUTH_BOOTSTRAP_ADMIN_USERNAME:-}
       AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
@@ -38,7 +38,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: ryadom-frontend:test
+    image: ${FRONTEND_IMAGE:-ryadom-frontend:test}
     restart: unless-stopped
     environment:
       NODE_ENV: production

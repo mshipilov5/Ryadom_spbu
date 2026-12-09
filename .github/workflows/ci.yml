@@ -144,7 +144,11 @@ jobs:
           tags: ryadom-frontend:ci
 
       - name: Validate test Docker Compose
+        env:
+          POSTGRES_PASSWORD: ci_only_test_password
         run: docker compose -f docker-compose.test.yml config --quiet
 
       - name: Build test environment
+        env:
+          POSTGRES_PASSWORD: ci_only_test_password
         run: docker compose -f docker-compose.test.yml build
