@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { createElement, type CSSProperties, type ReactNode } from 'react';
+import { articleMarkupNodes, hasArticleMarkup, isArticleUrl, isHiddenArticleNode } from '../lib/article-markup';
 
 type Block =
   | { type: 'heading'; level: number; text: string }
@@ -8,11 +9,7 @@ type Block =
   | { type: 'blockquote'; text: string }
   | { type: 'code'; text: string };
 
-function isSafeHref(href: string) {
-  return href.startsWith('/') || href.startsWith('#') || /^https?:\/\//i.test(href) || /^mailto:/i.test(href);
-}
-
-function renderInline(text: string): ReactNode[] {
+function renderMarkdownInline(text: string): ReactNode[] {
   const tokenPattern = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   const parts = text.split(tokenPattern).filter(Boolean);
 
@@ -20,7 +17,7 @@ function renderInline(text: string): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {
       const [, label, href] = link;
-      if (!isSafeHref(href)) {
+      if (!isArticleUrl(href)) {
         return <span key={index}>{label}</span>;
       }
 
@@ -46,6 +43,47 @@ function renderInline(text: string): ReactNode[] {
 
     return part;
   });
+}
+
+const inlineTags = new Set(['strong', 'b', 'em', 'i', 'u', 'span', 'code', 'sub', 'sup', 's', 'br']);
+
+function safeTextStyle(source: string | undefined): CSSProperties {
+  const style: CSSProperties = {};
+  for (const declaration of source?.toLowerCase().split(';') ?? []) {
+    const [property, value] = declaration.split(':').map(part => part.trim());
+    if (property === 'font-weight' && (value === 'bold' || value === 'normal')) style.fontWeight = value;
+    if (property === 'font-style' && (value === 'italic' || value === 'normal')) style.fontStyle = value;
+    if (property === 'text-decoration' && (value === 'underline' || value === 'line-through')) style.textDecoration = value;
+  }
+  return style;
+}
+
+function renderInline(text: string): ReactNode {
+  if (!hasArticleMarkup(text)) return renderMarkdownInline(text);
+
+  function render(node: ReturnType<typeof articleMarkupNodes>[number], key: number): ReactNode {
+    if ('value' in node) return node.value;
+    if (!('tagName' in node) || isHiddenArticleNode(node)) return null;
+
+    const attribute = (name: string) => node.attrs.find(item => item.name === name)?.value;
+    const children = node.childNodes.map(render);
+    if (node.tagName === 'img') {
+      const src = attribute('src');
+      return src && isArticleUrl(src, true)
+        ? <img key={key} src={src} alt={attribute('alt') ?? ''} loading="lazy"
+            referrerPolicy="no-referrer" style={{ maxWidth: '100%', height: 'auto' }} />
+        : null;
+    }
+    if (node.tagName === 'a') {
+      const href = attribute('href');
+      return href && isArticleUrl(href) ? <a key={key} href={href}>{children}</a> : <span key={key}>{children}</span>;
+    }
+    if (node.tagName === 'br') return <br key={key} />;
+    if (!inlineTags.has(node.tagName)) return <span key={key}>{children}</span>;
+    return createElement(node.tagName, { key, style: safeTextStyle(attribute('style')) }, children);
+  }
+
+  return articleMarkupNodes(text).map((node, key) => 'value' in node ? renderMarkdownInline(node.value) : render(node, key));
 }
 
 function parseMarkdown(body: string): Block[] {
