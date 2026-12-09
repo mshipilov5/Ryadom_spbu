@@ -38,8 +38,8 @@ export function SubmissionForm({ kind, onSubmitted }: { kind: SubmissionType; on
         <label htmlFor="submission-body">{isWall ? 'Что вы хотите оставить здесь?' : 'Текст статьи'}</label>
         <textarea id="submission-body" value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={5000} required rows={9} placeholder={isWall ? 'Расскажите о том, что вас беспокоит, без личных данных…' : 'Напишите материал для последующей проверки…'} />
         <small>{body.trim().length}/5000 символов; минимум 1</small>
-        {!isWall && <ArticleTagField value={tagSlugs} onChange={setTagSlugs} />}
         <label className="staffCheckbox"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)}/><span>{isWall ? 'Согласен отправить запись на премодерацию. Публикация будет анонимной для читателей.' : 'Согласен передать статью на клиническое рецензирование.'}</span></label>
+        {!isWall && <ArticleTagField value={tagSlugs} onChange={setTagSlugs} />}
         <p className="staffHint">Не указывайте имена, номера телефонов или другие персональные данные.</p>
         {error && <p className="staffError" role="alert">{error}</p>}
         <button type="submit" className="uiButton" disabled={busy || !valid || !accepted}>{busy ? 'Отправляем…' : (isWall ? 'Отправить на модерацию' : 'Отправить на рецензирование')}</button>
