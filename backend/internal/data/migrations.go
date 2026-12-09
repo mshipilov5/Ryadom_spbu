@@ -23,3 +23,6 @@ var EventsUp string
 
 //go:embed 000006_practice_workflow.up.sql
 var PracticeWorkflowUp string
+
+//go:embed 000007_article_tags.up.sql
+var ArticleTagsUp string
