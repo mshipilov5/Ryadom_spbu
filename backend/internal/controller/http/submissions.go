@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"mime"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,6 +32,7 @@ type submissionResponse struct {
 	Status     string    `json:"status,omitempty"`
 	CreatedAt  time.Time `json:"createdAt"`
 	Revision   int       `json:"revision,omitempty"`
+	TagSlugs   *[]string `json:"tagSlugs,omitempty"`
 }
 
 func (r *Router) mountSubmissions(v1 fiber.Router, db *sql.DB) {
@@ -88,6 +90,7 @@ func (c *submissionsController) list(ctx *fiber.Ctx) error {
 		}
 		if kind == "article" {
 			response.Title = item.Title
+			response.TagSlugs = &item.TagSlugs
 			response.AuthorID = item.AuthorID
 			response.AuthorName = item.AuthorName
 			if view == "queue" {
@@ -119,7 +122,17 @@ func (c *submissionsController) create(ctx *fiber.Ctx) error {
 		return invalidSubmissionContent(ctx)
 	}
 
-	id, err := c.store.Create(ctx.UserContext(), kind, user.ID, title, body)
+	var tagSlugs []string
+	if kind == "article" {
+		tagSlugs, valid = articleTagSlugs(input)
+		if !valid {
+			return invalidArticleTags(ctx)
+		}
+	}
+	id, err := c.store.Create(ctx.UserContext(), kind, user.ID, title, body, tagSlugs)
+	if errors.Is(err, submissions.ErrInvalidArticleTags) {
+		return invalidArticleTags(ctx)
+	}
 	if err != nil {
 		return c.router.writeServiceError(ctx, err)
 	}
@@ -142,11 +155,13 @@ func (c *submissionsController) update(ctx *fiber.Ctx) error {
 	}
 	_, editsTitle := input["title"]
 	_, editsBody := input["body"]
+	_, editsTags := input["tagSlugs"]
+	editsArticle := editsTitle || editsBody || (kind == "article" && editsTags)
 	_, reviews := input["status"]
-	if (editsTitle || editsBody) && reviews {
+	if editsArticle && reviews {
 		return writeError(ctx, fiber.StatusBadRequest, "invalid_request", "Используйте отдельный запрос для редактирования или проверки")
 	}
-	if kind == "article" && (editsTitle || editsBody) {
+	if kind == "article" && editsArticle {
 		if !user.HasRole("consultant") {
 			return submissionForbidden(ctx)
 		}
@@ -154,7 +169,14 @@ func (c *submissionsController) update(ctx *fiber.Ctx) error {
 		if !valid {
 			return invalidSubmissionContent(ctx)
 		}
-		err = c.store.ReviseArticle(ctx.UserContext(), id, user.ID, title, body)
+		tagSlugs, valid := articleTagSlugs(input)
+		if !valid {
+			return invalidArticleTags(ctx)
+		}
+		err = c.store.ReviseArticle(ctx.UserContext(), id, user.ID, title, body, tagSlugs)
+		if errors.Is(err, submissions.ErrInvalidArticleTags) {
+			return invalidArticleTags(ctx)
+		}
 		return c.changeResponse(ctx, id, "pending", err)
 	}
 
@@ -262,4 +284,32 @@ func submissionForbidden(ctx *fiber.Ctx) error {
 
 func invalidSubmissionContent(ctx *fiber.Ctx) error {
 	return writeError(ctx, fiber.StatusBadRequest, "invalid_content", "Проверьте заголовок и текст записи")
+}
+
+var articleTagSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+func articleTagSlugs(input map[string]any) ([]string, bool) {
+	raw, exists := input["tagSlugs"]
+	if !exists {
+		return nil, true
+	}
+	values, ok := raw.([]any)
+	if !ok || len(values) > 20 {
+		return nil, false
+	}
+	slugs := make([]string, 0, len(values))
+	seen := make(map[string]bool, len(values))
+	for _, value := range values {
+		slug, ok := value.(string)
+		if !ok || len(slug) > 64 || !articleTagSlug.MatchString(slug) || seen[slug] {
+			return nil, false
+		}
+		seen[slug] = true
+		slugs = append(slugs, slug)
+	}
+	return slugs, true
+}
+
+func invalidArticleTags(ctx *fiber.Ctx) error {
+	return writeError(ctx, fiber.StatusBadRequest, "invalid_tags", "Выберите до 20 разных тегов из списка")
 }
