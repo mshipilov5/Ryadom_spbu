@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArticleBodyField } from './ArticleBodyField';
-import { articleText } from '@/modules/education/lib/article-markup';
 import { RoleGate } from './RoleGate';
 import { useAuth } from './AuthProvider';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
+import { articleText } from '@/modules/education/lib/article-markup';
+import { ArticleBodyField } from './ArticleBodyField';
 
 type MyArticle = Readonly<{
   id: string;
