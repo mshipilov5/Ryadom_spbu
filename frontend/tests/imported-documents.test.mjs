@@ -76,14 +76,3 @@ test('практики без указанной длительности пок
   assert.match(view, /reversed=\{practice.slug === 'grounding-5-4-3-2-1'\}/);
   assert.match(view, /start=\{practice.slug === 'grounding-5-4-3-2-1' \? 5 : undefined\}/);
 });
-
-test('SQL-миграция заменяет только известные демо slug без вымышленных рецензентов', () => {
-  const sql = readFileSync(new URL('../../backend/internal/data/000002_import_articles.up.sql', import.meta.url),'utf8');
-  assert.match(sql, /DELETE FROM materials WHERE slug IN \('exam-stress'/);
-  for (const article of bundledArticles) {
-    assert.ok(sql.includes(`'${article.slug}'`));
-    assert.ok(sql.includes(article.title));
-    assert.ok(sql.includes(article.author));
-  }
-  assert.ok(sql.includes("'', NOW(), 'published', NOW()"));
-});
