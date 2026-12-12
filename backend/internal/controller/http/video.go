@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/mshipilov5/Ryadom_spbu/backend/internal/core"
 )
 
 var (
@@ -70,6 +71,16 @@ func supportedVideoURL(parsed *url.URL) bool {
 		return vkVideoPath.MatchString(path)
 	}
 	return false
+}
+
+func validArticleVideos(body string) bool {
+	_, urls := core.SplitArticleVideos(body)
+	for _, raw := range urls {
+		if videoURL, valid := optionalVideoURL(raw); !valid || videoURL == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func invalidVideoURL(ctx *fiber.Ctx) error {

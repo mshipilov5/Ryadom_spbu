@@ -1115,7 +1115,18 @@ components:
       description: HTTPS-ссылка на MP4, YouTube, VK Видео или RUTUBE.
       example: https://media.example.org/intro.mp4
 
+    PracticeVideoUrls:
+      type: array
+      description: Ссылки на видео в порядке показа перед шагами. Если передано videoUrls, оно имеет приоритет над videoUrl.
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+
     ArticleContent:
+      description: |
+        Текст статьи поддерживает Markdown, встроенную HTML-разметку и блоки видео.
+        Для каждого плеера добавьте отдельную строку `::video https://media.example.org/intro.mp4` вне блока кода.
       type: object
       required: [title, body]
       not:
@@ -1373,7 +1384,7 @@ components:
           properties:
             body:
               type: string
-              description: Полный текст статьи в Markdown (CommonMark)
+              description: Полный текст статьи с форматированием и блоками видео
             videoUrl:
               $ref: '#/components/schemas/VideoUrl'
             sources:
@@ -1532,6 +1543,8 @@ components:
               description: Авторский текст раздела «Важно».
             videoUrl:
               $ref: '#/components/schemas/VideoUrl'
+            videoUrls:
+              $ref: '#/components/schemas/PracticeVideoUrls'
 
     PracticeQueue:
       type: object
@@ -1605,6 +1618,8 @@ components:
           maxLength: 2000
         videoUrl:
           $ref: '#/components/schemas/VideoUrl'
+        videoUrls:
+          $ref: '#/components/schemas/PracticeVideoUrls'
 
     ApiError:
       type: object

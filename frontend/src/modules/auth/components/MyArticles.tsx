@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { VideoUrlField } from '@/modules/video/VideoUrlField';
-import { isOptionalVideoUrl } from '@/modules/video/source';
 import { RoleGate } from './RoleGate';
 import { useAuth } from './AuthProvider';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
+import { hasValidArticleVideos } from '@/modules/education/lib/article-video';
+import { VideoUrlField } from '@/modules/video/VideoUrlField';
+import { isOptionalVideoUrl } from '@/modules/video/source';
+import { articleText } from '@/modules/education/lib/article-markup';
+import { ArticleBodyField } from './ArticleBodyField';
 
 type MyArticle = Readonly<{
   id: string;
@@ -32,7 +35,6 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const validVideo = isOptionalVideoUrl(videoUrl);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -60,8 +62,12 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editing || !accepted || title.trim().length < 1 || body.trim().length < 1 || !validVideo || busy) {
+    if (!editing || !accepted || title.trim().length < 1 || body.trim().length < 1 || busy) {
       setError('Проверьте текст и подтвердите отправку на проверку.'); return;
+    }
+    if (!isOptionalVideoUrl(videoUrl) || !hasValidArticleVideos(body)) {
+      setError('Проверьте ссылки на видео.');
+      return;
     }
     const nextVideoUrl = videoUrl.trim() || null;
     setBusy(editing); setError(''); setNotice('');
@@ -102,23 +108,23 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
       {(state === 'loading' || loadedFor !== userId) && <p role="status">Загружаем статьи…</p>}
       {state === 'error' && userId !== null && <p role="alert">Не удалось загрузить статьи. <button type="button" onClick={() => void load()}>Повторить</button></p>}
       {state === 'ready' && loadedFor === userId && (items.length === 0 ? <p className="staffNotice">Вы ещё не отправляли статьи.</p> :
-        <div className="staffFeed">{paged.pageItems.map(article => <article className="staffCard" key={article.id}>
+        <div className="staffFeed">{paged.pageItems.map(article => {
+          const excerpt = articleText(article.body);
+          return <article className="staffCard" key={article.id}>
           <h3>{article.title}</h3>
           <p className="staffHint">{LABELS[article.status]} · {new Date(article.createdAt).toLocaleDateString('ru-RU')}</p>
           {editing === article.id ? <form className="staffForm" onSubmit={event => void submit(event)}>
             <label htmlFor={`edit-title-${article.id}`}>Название статьи</label>
             <input id={`edit-title-${article.id}`} value={title} onChange={event => setTitle(event.target.value)} minLength={1} maxLength={160} required />
-            <label htmlFor={`edit-body-${article.id}`}>Текст статьи</label>
-            <textarea id={`edit-body-${article.id}`} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={5000} rows={8} required />
-            <small>{body.trim().length}/5000 символов</small>
-            <VideoUrlField id={`edit-video-${article.id}`} value={videoUrl} onChange={setVideoUrl} />
+            <ArticleBodyField id={`edit-body-${article.id}`} body={body} onChange={setBody} />
+            {article.videoUrl && <VideoUrlField id={`edit-video-${article.id}`} value={videoUrl} onChange={setVideoUrl} />}
             <label className="staffCheckbox"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span>Отправить изменённую статью на повторное рецензирование</span></label>
             <div className="staffActions">
-              <button className="uiButton" type="submit" disabled={busy !== null || !accepted || title.trim().length < 1 || body.trim().length < 1 || title.trim().length > 160 || !validVideo}>Отправить на проверку</button>
+              <button className="uiButton" type="submit" disabled={busy !== null || !accepted || title.trim().length < 1 || body.trim().length < 1 || title.trim().length > 160}>Отправить на проверку</button>
               <button className="uiButtonSecondary" type="button" disabled={busy !== null} onClick={() => setEditing(null)}>Отмена</button>
             </div>
           </form> : <>
-            <p className="staffPreserveLines myArticleExcerpt">{article.body.slice(0, 250)}{article.body.length > 250 ? '…' : ''}</p>
+            <p className="staffPreserveLines myArticleExcerpt">{excerpt.slice(0, 250)}{excerpt.length > 250 ? '…' : ''}</p>
             <div className="staffActions">
               {article.status === 'approved' && <Link className="uiButtonSecondary" href={`/psychoeducation/article-${article.id}`}>Открыть</Link>}
               <button type="button" className="uiButtonSecondary" disabled={busy !== null} onClick={() => edit(article)}>Изменить</button>
@@ -132,7 +138,7 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
               <button type="button" className="uiButtonSecondary" disabled={busy !== null} onClick={() => setConfirming(null)}>Отмена</button>
             </div>
           </div>}
-        </article>)}</div>)}
+        </article>; })}</div>)}
       {state === 'ready' && loadedFor === userId && <Pagination {...paged} onPageChange={paged.setPage} label="мои статьи" />}
     </section>
   </RoleGate>;

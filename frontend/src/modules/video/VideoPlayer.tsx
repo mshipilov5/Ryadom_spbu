@@ -23,3 +23,14 @@ export function VideoPlayer({ url, title }: { url?: string | null; title: string
     </div>
   );
 }
+
+export function VideoPlayers({ urls, legacyUrl, title }: {
+  urls?: string[];
+  legacyUrl?: string;
+  title: string;
+}) {
+  const videos = urls?.length ? urls : legacyUrl ? [legacyUrl] : [];
+  return videos.map((url, index) => (
+    <VideoPlayer key={index} url={url} title={videos.length === 1 ? title : `${title}, ролик ${index + 1}`} />
+  ));
+}

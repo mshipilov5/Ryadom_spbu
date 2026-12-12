@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { VideoPlayer } from '@/modules/video/VideoPlayer';
+import { ArticleContent } from '@/modules/education/components/ArticleContent';
 import { RoleGate } from './RoleGate';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
 
@@ -49,8 +50,10 @@ export function ReviewQueue({ kind }: { kind: Kind }) {
     {status === 'ready' && (items.length ? <div className="staffFeed">{paged.pageItems.map(item => <article key={item.id} className="staffCard">
       {item.title && <h2>{item.title}</h2>}
       <small>На проверке · {new Date(item.createdAt).toLocaleDateString('ru-RU')}</small>
-      {kind === 'article' && <VideoPlayer url={item.videoUrl} title={item.title ?? 'Статья'} />}
-      <p className="staffPreserveLines">{item.body}</p>
+      {kind === 'article' ? <>
+        <VideoPlayer url={item.videoUrl} title={item.title ?? 'Статья'} />
+        <ArticleContent body={item.body} title={item.title} />
+      </> : <p className="staffPreserveLines">{item.body}</p>}
       <div className="staffActions">
         <button type="button" className="uiButton" disabled={busy !== null} onClick={() => void decide(item, 'approved')}>Одобрить</button>
         <button type="button" className="uiButtonSecondary" disabled={busy !== null} onClick={() => void decide(item, 'rejected')}>Отклонить</button>

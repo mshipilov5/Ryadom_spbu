@@ -66,10 +66,16 @@ export function parsePracticeDraft(value: unknown): PracticeDraft | null {
   const important = optionalAuthorText(o.important, 2000);
   if (!title || !summary || typeof durationMinutes !== 'number' || !Number.isInteger(durationMinutes) ||
       durationMinutes < 1 || durationMinutes > 60 || !tags || !steps || !boundaries ||
-      beforeStart === null || important === null || !isOptionalVideoUrl(o.videoUrl)) return null;
-  const videoUrl = o.videoUrl?.trim();
+      beforeStart === null || important === null) return null;
+
+  const rawVideos = o.videoUrls ?? (o.videoUrl == null ? [] : [o.videoUrl]);
+  if (!Array.isArray(rawVideos) || !rawVideos.every(url => typeof url === 'string' && isOptionalVideoUrl(url))) {
+    return null;
+  }
+  const videoUrls = rawVideos.map(url => url.trim()).filter(Boolean);
   return { kind, title, summary, durationMinutes, tags: Array.from(new Set(tags)), steps, boundaries,
-    ...(videoUrl ? { videoUrl } : {}), ...(beforeStart ? { beforeStart } : {}), ...(important ? { important } : {}) };
+    ...(videoUrls.length ? { videoUrl: videoUrls[0], videoUrls } : {}),
+    ...(beforeStart ? { beforeStart } : {}), ...(important ? { important } : {}) };
 }
 export async function listPublishedPractices(): Promise<Practice[]> {
   return (await readAll()).filter(p => p.status === 'approved').map(p => p.practice);

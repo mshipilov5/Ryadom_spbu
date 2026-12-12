@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { backendAuthEnabled, backendAuthError, backendContentPath, forwardBackendAuth } from '@/modules/auth/server/backend-auth';
 import { demoEnabled, getDemoUser } from '@/modules/auth/server/demo-auth';
 import { createSubmission, listForReview, listOwnArticles, listPublicWall, type Kind } from '@/modules/auth/server/demo-content';
+import { hasValidArticleVideos } from '@/modules/education/lib/article-video';
 import { isOptionalVideoUrl } from '@/modules/video/source';
 import { hasRole } from '@/modules/auth/model/types';
 export const runtime = 'nodejs';
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: 'invalid_content' }, { status: 400 });
   }
   const videoUrl = kind === 'article' ? data.videoUrl : undefined;
-  if (!isOptionalVideoUrl(videoUrl)) return NextResponse.json({ error: 'invalid_video_url' }, { status: 400 });
+  if (!isOptionalVideoUrl(videoUrl) || (kind === 'article' && !hasValidArticleVideos(body))) return NextResponse.json({ error: 'invalid_video_url' }, { status: 400 });
   const item = await createSubmission(kind, user, title, body, videoUrl?.trim() || undefined);
   return NextResponse.json({ id: item.id, status: item.status }, { status: 201, headers });
 }

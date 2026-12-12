@@ -124,7 +124,7 @@ func (c *submissionsController) create(ctx *fiber.Ctx) error {
 	var videoURL *string
 	if kind == "article" {
 		videoURL, valid = optionalVideoURL(input["videoUrl"])
-		if !valid {
+		if !valid || !validArticleVideos(body) {
 			return invalidVideoURL(ctx)
 		}
 	}
@@ -167,7 +167,7 @@ func (c *submissionsController) update(ctx *fiber.Ctx) error {
 			return invalidSubmissionContent(ctx)
 		}
 		videoURL, valid := optionalVideoURL(rawVideo)
-		if !valid {
+		if !valid || !validArticleVideos(body) {
 			return invalidVideoURL(ctx)
 		}
 		err = c.store.ReviseArticle(ctx.UserContext(), id, user.ID, title, body, videoURL, editsVideo)

@@ -56,7 +56,7 @@ export function ArticleView({ material }: { material: MaterialDetail }) {
       )}
 
       <VideoPlayer url={material.videoUrl} title={material.title} />
-      <ArticleContent body={material.body} />
+      <ArticleContent body={material.body} title={material.title} />
 
       {material.sources.length > 0 && (
         <section className="sources">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { backendAuthEnabled, backendAuthError, backendContentPath, forwardBackendAuth } from '@/modules/auth/server/backend-auth';
 import { demoEnabled, getDemoUser } from '@/modules/auth/server/demo-auth';
 import { deleteOwnArticle, reviseOwnArticle, reviewSubmission, type Kind } from '@/modules/auth/server/demo-content';
+import { hasValidArticleVideos } from '@/modules/education/lib/article-video';
 import { isOptionalVideoUrl } from '@/modules/video/source';
 import { hasRole } from '@/modules/auth/model/types';
 export const runtime = 'nodejs';
@@ -28,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ki
     if (title.length < 1 || title.length > 160 || body.length < 1 || body.length > 5000)
       return NextResponse.json({ error: 'invalid_content' }, { status: 400 });
     const videoUrl = data.videoUrl;
-    if (!isOptionalVideoUrl(videoUrl)) return NextResponse.json({ error: 'invalid_video_url' }, { status: 400 });
+    if (!isOptionalVideoUrl(videoUrl) || !hasValidArticleVideos(body)) return NextResponse.json({ error: 'invalid_video_url' }, { status: 400 });
     const updated = await reviseOwnArticle(user, id, title, body,
       videoUrl === undefined ? undefined : videoUrl?.trim() || null);
     if (!updated) return NextResponse.json({ error: 'not_found' }, { status: 404 });

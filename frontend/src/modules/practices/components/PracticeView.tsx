@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { VideoPlayer } from '@/modules/video/VideoPlayer';
+import { VideoPlayers } from '@/modules/video/VideoPlayer';
 import { practiceKindLabels } from '@/modules/practices/lib/kinds';
 import type { Practice } from '@/modules/practices/model/types';
 
@@ -34,7 +34,7 @@ export function PracticeView({ practice }: { practice: Practice }) {
         </section>
       )}
 
-      <VideoPlayer url={practice.videoUrl} title={practice.title} />
+      <VideoPlayers urls={practice.videoUrls} legacyUrl={practice.videoUrl} title={practice.title} />
 
       <section className="practiceSteps" aria-labelledby="practice-steps">
         <h2 id="practice-steps">Как выполнить</h2>

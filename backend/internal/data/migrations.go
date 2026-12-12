@@ -26,3 +26,6 @@ var PracticeWorkflowUp string
 
 //go:embed 000007_content_video.up.sql
 var ContentVideoUp string
+
+//go:embed 000008_practice_videos.up.sql
+var PracticeVideosUp string

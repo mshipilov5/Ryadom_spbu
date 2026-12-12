@@ -33,3 +33,18 @@ func TestOptionalVideoURL(t *testing.T) {
 		})
 	}
 }
+
+func TestArticleVideoDirectives(t *testing.T) {
+	body := "Начало\n::video https://media.example.org/intro.mp4\n" +
+		"Середина\n::video https://youtu.be/abcdefghijk\n" +
+		"```markdown\n::video пример\n```\nКонец"
+	if !validArticleVideos(body) {
+		t.Fatal("valid video blocks and code examples must be accepted")
+	}
+	if validArticleVideos(body + "\n::video https://media.example.org/intro.pdf") {
+		t.Fatal("an unsupported video block must be rejected")
+	}
+	if validArticleVideos("::video") {
+		t.Fatal("an empty video block must be rejected")
+	}
+}
