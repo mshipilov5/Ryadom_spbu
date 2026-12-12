@@ -176,11 +176,12 @@ func publishArticle(
 		Scan(&reviewer); err != nil {
 		return err
 	}
-	summary := []rune(strings.Join(strings.Fields(item.Body), " "))
+	text := strings.Join(strings.Fields(articleText(item.Body)), " ")
+	summary := []rune(text)
 	if len(summary) > 200 {
 		summary = summary[:200]
 	}
-	duration := (utf8.RuneCountInString(item.Body) + 899) / 900
+	duration := max(1, (utf8.RuneCountInString(text)+899)/900)
 
 	if materialID.Valid {
 		_, err := tx.ExecContext(ctx, `

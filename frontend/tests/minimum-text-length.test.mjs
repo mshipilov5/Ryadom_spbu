@@ -56,7 +56,8 @@ test('Article and wall creation and editing accept one character end-to-end', as
   assert.match(submission, /минимум 1/);
   assert.doesNotMatch(submission, /минимум 10|От 5 до/);
   assert.match(own, /minLength=\{1\} maxLength=\{160\}/);
-  assert.match(own, /minLength=\{1\} maxLength=\{5000\}/);
+  assert.match(own, /<ArticleBodyField /);
+  assert.match(await read('src/modules/auth/components/ArticleBodyField.tsx'), /minLength=\{1\} maxLength=\{5000\}/);
   assert.match(post, /body\.length < 1/);
   assert.match(post, /title\.length < 1/);
   assert.match(patch, /title\.length < 1/);

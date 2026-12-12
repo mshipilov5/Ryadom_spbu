@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { ArticleContent } from '@/modules/education/components/ArticleContent';
 import { RoleGate } from './RoleGate';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
 
@@ -48,7 +49,7 @@ export function ReviewQueue({ kind }: { kind: Kind }) {
     {status === 'ready' && (items.length ? <div className="staffFeed">{paged.pageItems.map(item => <article key={item.id} className="staffCard">
       {item.title && <h2>{item.title}</h2>}
       <small>На проверке · {new Date(item.createdAt).toLocaleDateString('ru-RU')}</small>
-      <p className="staffPreserveLines">{item.body}</p>
+      {kind === 'article' ? <ArticleContent body={item.body} /> : <p className="staffPreserveLines">{item.body}</p>}
       <div className="staffActions">
         <button type="button" className="uiButton" disabled={busy !== null} onClick={() => void decide(item, 'approved')}>Одобрить</button>
         <button type="button" className="uiButtonSecondary" disabled={busy !== null} onClick={() => void decide(item, 'rejected')}>Отклонить</button>
