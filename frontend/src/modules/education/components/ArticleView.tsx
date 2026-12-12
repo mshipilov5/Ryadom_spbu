@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { contentTypeLabels } from '../lib/contentType';
 import type { MaterialDetail } from '../model/types';
 import { generatedCoverUrl } from '../lib/generated-cover';
+import { VideoPlayer } from '@/modules/video/VideoPlayer';
 import { ArticleContent } from './ArticleContent';
 
 function formatReviewedAt(value: string) {
@@ -54,6 +55,7 @@ export function ArticleView({ material }: { material: MaterialDetail }) {
         </aside>
       )}
 
+      <VideoPlayer url={material.videoUrl} title={material.title} />
       <ArticleContent body={material.body} />
 
       {material.sources.length > 0 && (

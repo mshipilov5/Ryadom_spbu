@@ -12,7 +12,9 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
 test('Practice draft accepts single non-whitespace character in required text fields', async () => {
-  const source = await read('src/modules/practices/server/demo-practices.ts');
+  const file = 'src/modules/practices/server/demo-practices.ts';
+  const source = await read(file);
+  const requireFromSource = createRequire(path.join(root, file));
   const output = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText;
@@ -20,7 +22,7 @@ test('Practice draft accepts single non-whitespace character in required text fi
   vm.runInNewContext(output, {
     module, exports: module.exports,
     require: id => id === '../lib/kinds'
-      ? { practiceKindLabels: { breathing: 'Дыхание' } } : require(id),
+      ? { practiceKindLabels: { breathing: 'Дыхание' } } : requireFromSource(id),
   });
   const { parsePracticeDraft } = module.exports;
   const base = { kind: 'breathing', title: 'А', summary: 'Б', durationMinutes: 5,

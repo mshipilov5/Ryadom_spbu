@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { VideoUrlField } from '@/modules/video/VideoUrlField';
+import { isOptionalVideoUrl } from '@/modules/video/source';
 import { RoleGate } from './RoleGate';
 import { useAuth } from './AuthProvider';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
@@ -10,6 +12,7 @@ type MyArticle = Readonly<{
   id: string;
   title?: string;
   body: string;
+  videoUrl?: string;
   createdAt: string;
   status: 'pending' | 'approved' | 'rejected';
 }>;
@@ -28,6 +31,8 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const validVideo = isOptionalVideoUrl(videoUrl);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,22 +55,24 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
 
   const edit = (article: MyArticle) => {
     setEditing(article.id); setConfirming(null); setTitle(article.title ?? ''); setBody(article.body);
+    setVideoUrl(article.videoUrl ?? '');
     setAccepted(false); setError(''); setNotice('');
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editing || !accepted || title.trim().length < 1 || body.trim().length < 1 || busy) {
+    if (!editing || !accepted || title.trim().length < 1 || body.trim().length < 1 || !validVideo || busy) {
       setError('Проверьте текст и подтвердите отправку на проверку.'); return;
     }
+    const nextVideoUrl = videoUrl.trim() || null;
     setBusy(editing); setError(''); setNotice('');
     try {
       const response = await fetch(`/api/demo-content/article/${encodeURIComponent(editing)}`, {
         method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), body: body.trim() }),
+        body: JSON.stringify({ title: title.trim(), body: body.trim(), videoUrl: nextVideoUrl }),
       });
       if (!response.ok) throw new Error(response.status === 404 ? 'Статья не найдена или недоступна.' : 'Не удалось отправить изменения.');
       setItems(current => current.map(article => article.id === editing
-        ? { ...article, title: title.trim(), body: body.trim(), status: 'pending' } : article));
+        ? { ...article, title: title.trim(), body: body.trim(), videoUrl: nextVideoUrl ?? undefined, status: 'pending' } : article));
       setEditing(null); setNotice('Изменения отправлены на проверку. До одобрения статья не отображается в каталоге.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Ошибка при сохранении.'); }
     finally { setBusy(null); }
@@ -104,9 +111,10 @@ export function MyArticles({ refreshKey }: { refreshKey: number }) {
             <label htmlFor={`edit-body-${article.id}`}>Текст статьи</label>
             <textarea id={`edit-body-${article.id}`} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={5000} rows={8} required />
             <small>{body.trim().length}/5000 символов</small>
+            <VideoUrlField id={`edit-video-${article.id}`} value={videoUrl} onChange={setVideoUrl} />
             <label className="staffCheckbox"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span>Отправить изменённую статью на повторное рецензирование</span></label>
             <div className="staffActions">
-              <button className="uiButton" type="submit" disabled={busy !== null || !accepted || title.trim().length < 1 || body.trim().length < 1 || title.trim().length > 160}>Отправить на проверку</button>
+              <button className="uiButton" type="submit" disabled={busy !== null || !accepted || title.trim().length < 1 || body.trim().length < 1 || title.trim().length > 160 || !validVideo}>Отправить на проверку</button>
               <button className="uiButtonSecondary" type="button" disabled={busy !== null} onClick={() => setEditing(null)}>Отмена</button>
             </div>
           </form> : <>

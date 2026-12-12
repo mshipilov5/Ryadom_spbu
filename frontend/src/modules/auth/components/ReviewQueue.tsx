@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { VideoPlayer } from '@/modules/video/VideoPlayer';
 import { RoleGate } from './RoleGate';
 import { Pagination, PAGE_SIZES, usePaginatedItems } from '@/modules/ui/pagination/Pagination';
 
 type Kind = 'wall' | 'article';
-type Item = { id: string; title?: string; body: string; createdAt: string; revision?: number };
+type Item = { id: string; title?: string; body: string; createdAt: string; revision?: number; videoUrl?: string };
 export function ReviewQueue({ kind }: { kind: Kind }) {
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -48,6 +49,7 @@ export function ReviewQueue({ kind }: { kind: Kind }) {
     {status === 'ready' && (items.length ? <div className="staffFeed">{paged.pageItems.map(item => <article key={item.id} className="staffCard">
       {item.title && <h2>{item.title}</h2>}
       <small>На проверке · {new Date(item.createdAt).toLocaleDateString('ru-RU')}</small>
+      {kind === 'article' && <VideoPlayer url={item.videoUrl} title={item.title ?? 'Статья'} />}
       <p className="staffPreserveLines">{item.body}</p>
       <div className="staffActions">
         <button type="button" className="uiButton" disabled={busy !== null} onClick={() => void decide(item, 'approved')}>Одобрить</button>

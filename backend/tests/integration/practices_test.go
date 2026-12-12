@@ -128,6 +128,7 @@ func TestPracticePublicationWorkflow(t *testing.T) {
 		"kind": "breathing", "durationMinutes": 2,
 		"tags": []string{"учёба", "тест", "учёба"}, "steps": []string{"Мягкий выдох"},
 		"beforeStart": "Перед началом", "important": "Остановитесь при дискомфорте",
+		"videoUrl": "https://media.example.org/practice.mp4",
 	}
 	authRequest(t, server, http.MethodPost, catalog, draft, reviewer, http.StatusForbidden).Body.Close()
 	for _, status := range []string{"approved", "rejected"} {
@@ -143,7 +144,7 @@ func TestPracticePublicationWorkflow(t *testing.T) {
 		var pending struct {
 			Items []struct {
 				ID, CreatedAt string
-				Practice      struct{ Slug, BeforeStart, Important string }
+				Practice      struct{ Slug, BeforeStart, Important, VideoURL string }
 			}
 		}
 		response = authRequest(t, server, http.MethodGet, queue, nil, reviewer, http.StatusOK)
@@ -153,7 +154,7 @@ func TestPracticePublicationWorkflow(t *testing.T) {
 		response.Body.Close()
 		if len(pending.Items) != 1 || pending.Items[0].ID != submission.ID ||
 			pending.Items[0].CreatedAt == "" || pending.Items[0].Practice.BeforeStart != draft["beforeStart"] ||
-			pending.Items[0].Practice.Important != draft["important"] {
+			pending.Items[0].Practice.Important != draft["important"] || pending.Items[0].Practice.VideoURL != draft["videoUrl"] {
 			t.Fatalf("unexpected review queue: %+v", pending)
 		}
 		detail := catalog + "/" + pending.Items[0].Practice.Slug
@@ -167,7 +168,14 @@ func TestPracticePublicationWorkflow(t *testing.T) {
 		if status == "approved" {
 			want = http.StatusOK
 		}
-		authRequest(t, server, http.MethodGet, detail, nil, nil, want).Body.Close()
+		response = authRequest(t, server, http.MethodGet, detail, nil, nil, want)
+		if status == "approved" {
+			var published struct{ VideoURL string }
+			if err := json.NewDecoder(response.Body).Decode(&published); err != nil || published.VideoURL != draft["videoUrl"] {
+				t.Errorf("unexpected practice video: %+v (%v)", published, err)
+			}
+		}
+		response.Body.Close()
 	}
 
 	filters := url.Values{"q": {"учеба выдох"}, "kind": {"breathing"}, "tags": {"учёба", "тест"}}

@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { isOptionalVideoUrl } from '../../video/source.ts';
 import type { Practice, PracticeKind } from '../model/types';
 import { practiceKindLabels } from '../lib/kinds';
 
@@ -65,9 +66,10 @@ export function parsePracticeDraft(value: unknown): PracticeDraft | null {
   const important = optionalAuthorText(o.important, 2000);
   if (!title || !summary || typeof durationMinutes !== 'number' || !Number.isInteger(durationMinutes) ||
       durationMinutes < 1 || durationMinutes > 60 || !tags || !steps || !boundaries ||
-      beforeStart === null || important === null) return null;
+      beforeStart === null || important === null || !isOptionalVideoUrl(o.videoUrl)) return null;
+  const videoUrl = o.videoUrl?.trim();
   return { kind, title, summary, durationMinutes, tags: Array.from(new Set(tags)), steps, boundaries,
-    ...(beforeStart ? { beforeStart } : {}), ...(important ? { important } : {}) };
+    ...(videoUrl ? { videoUrl } : {}), ...(beforeStart ? { beforeStart } : {}), ...(important ? { important } : {}) };
 }
 export async function listPublishedPractices(): Promise<Practice[]> {
   return (await readAll()).filter(p => p.status === 'approved').map(p => p.practice);

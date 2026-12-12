@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { VideoUrlField } from '@/modules/video/VideoUrlField';
+import { isOptionalVideoUrl } from '@/modules/video/source';
 import { RoleGate } from '@/modules/auth/components/RoleGate';
 import { practiceKindLabels } from '../lib/kinds';
 import type { PracticeKind } from '../model/types';
@@ -11,6 +13,7 @@ const lines = (value: string) => value.split('\n').map(s => s.trim()).filter(Boo
 export function PracticeCreateForm() {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [kind, setKind] = useState<PracticeKind>('breathing');
   const [duration, setDuration] = useState(5);
   const [tags, setTags] = useState('');
@@ -27,7 +30,7 @@ export function PracticeCreateForm() {
     Number.isInteger(duration) && duration >= 1 && duration <= 60 &&
     stepsList.length >= 1 && stepsList.length <= 16 && stepsList.every(s => s.length <= 600) &&
     beforeStart.trim().length <= 2000 && important.trim().length <= 2000 &&
-    tagsList.length <= 8 && tagsList.every(s => s.length <= 32);
+    isOptionalVideoUrl(videoUrl) && tagsList.length <= 8 && tagsList.every(s => s.length <= 32);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!valid || busy) return;
@@ -38,6 +41,7 @@ export function PracticeCreateForm() {
           title: title.trim(), summary: summary.trim(), kind, durationMinutes: duration,
           tags: tagsList, steps: stepsList, boundaries: [],
           beforeStart: beforeStart.trim(), important: important.trim(),
+          videoUrl: videoUrl.trim() || null,
         }) });
       if (!response.ok) throw new Error(response.status === 403 ? 'Недостаточно прав.' : 'Не удалось отправить практику.');
       setSent(true);
@@ -54,6 +58,7 @@ export function PracticeCreateForm() {
       <input id="practice-title" value={title} onChange={e => setTitle(e.target.value)} required minLength={1} maxLength={120}/>
       <label htmlFor="practice-summary">Краткое описание</label>
       <textarea id="practice-summary" value={summary} onChange={e => setSummary(e.target.value)} rows={3} minLength={1} maxLength={600} required />
+      <VideoUrlField id="practice-video" value={videoUrl} onChange={setVideoUrl} />
       <label htmlFor="practice-kind">Тип практики</label>
       <select id="practice-kind" value={kind} onChange={e => setKind(e.target.value as PracticeKind)}>
         {kinds.map(([value, label]) => <option value={value} key={value}>{label}</option>)}

@@ -18,6 +18,7 @@ func DetailFromPractice(practice core.Practice) PracticeDetailResponse {
 	return PracticeDetailResponse{
 		PracticePreviewResponse: PreviewFromPractice(practice),
 		Steps:                   append([]string{}, practice.Steps...),
+		VideoURL:                practice.VideoURL,
 		Boundaries:              append([]string{}, practice.Boundaries...),
 		BeforeStart:             practice.BeforeStart,
 		Important:               practice.Important,

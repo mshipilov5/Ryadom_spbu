@@ -40,6 +40,7 @@ func (r *Router) getPracticeQueue(ctx *fiber.Ctx) error {
 }
 
 type practiceDraft struct {
+	VideoURL        *string  `json:"videoUrl"`
 	Kind            string   `json:"kind"`
 	Title           string   `json:"title"`
 	Summary         string   `json:"summary"`
@@ -66,6 +67,13 @@ func (r *Router) submitPractice(ctx *fiber.Ctx) error {
 	practice, valid := draft.toPractice()
 	if !valid {
 		return writeError(ctx, fiber.StatusBadRequest, "invalid_content", "Проверьте данные практики")
+	}
+	if draft.VideoURL != nil {
+		videoURL, validVideo := optionalVideoURL(*draft.VideoURL)
+		if !validVideo {
+			return invalidVideoURL(ctx)
+		}
+		practice.VideoURL = videoURL
 	}
 	id, err := r.practiceWorkflow.Submit(ctx.UserContext(), user.ID, practice)
 	if err != nil {

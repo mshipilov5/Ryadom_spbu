@@ -10,6 +10,7 @@ export type Practice = {
   kind: PracticeKind;
   title: string;
   summary: string;
+  videoUrl?: string;
   durationMinutes: number;
   /** Оценка для материалов без длительности в исходном документе. */
   durationEstimated?: boolean;

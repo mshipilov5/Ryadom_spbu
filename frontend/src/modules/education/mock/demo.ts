@@ -11,15 +11,16 @@ export const isPsychoDemoEnabled = (): boolean =>
 
 const articles: readonly MaterialDetail[] = bundledArticles;
 
-type ApprovedArticle = Readonly<{ id: string; title?: string; body: string; authorName?: string }>;
+type ApprovedArticle = Readonly<{ id: string; title?: string; body: string; authorName?: string; videoUrl?: string }>;
 
 /** Map reviewed submissions to ordinary catalog articles. */
 export function toDemoArticles(submissions: readonly ApprovedArticle[]): MaterialDetail[] {
-  return submissions.map(({ id, title, body, authorName }) => ({
+  return submissions.map(({ id, title, body, authorName, videoUrl }) => ({
     slug: `article-${id}`,
     title: title ?? '',
     summary: body.replace(/\s+/g, ' ').trim().slice(0, 200),
     body,
+    videoUrl,
     imageUrl: generatedCoverUrl({
       title: title ?? '',
       summary: body.replace(/\s+/g, ' ').trim().slice(0, 200),
@@ -61,6 +62,6 @@ export function getDemoList(params: URLSearchParams, extra: readonly MaterialDet
     (!query || `${article.title} ${article.summary}`.toLocaleLowerCase('ru').includes(query))
   );
   // В каталоге body/sources не передаются.
-  const items = filtered.map(({ body: _body, sources: _sources, ...preview }) => preview);
+  const items = filtered.map(({ body: _body, sources: _sources, videoUrl: _videoUrl, ...preview }) => preview);
   return { items, total: filtered.length };
 }
